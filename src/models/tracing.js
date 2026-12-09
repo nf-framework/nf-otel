@@ -37,7 +37,7 @@
 /**
  * Provider трассировок для Node.js.
  *
- * @typedef {import('@opentelemetry/sdk-trace-node').NodeTracerProvider} OtelNodeTracerProvider
+ * @typedef {import('@opentelemetry/sdk-trace').TracerProvider} OtelNodeTracerProvider
  */
 
 /**

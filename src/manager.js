@@ -8,9 +8,8 @@ import {
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
-import { Resource } from '@opentelemetry/resources';
-import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
-import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
+import { resourceFromAttributes } from '@opentelemetry/resources';
+import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
 import {
   ATTR_SERVICE_NAME,
   ATTR_SERVICE_VERSION
@@ -170,31 +169,31 @@ class OtelManager {
       return;
     }
 
-    propagation.setGlobalPropagator(new W3CTraceContextPropagator());
-
-    this.provider = new NodeTracerProvider({
-      resource: new Resource({
-        [ATTR_SERVICE_NAME]: this.config.serviceName || 'nfjs-app',
-        [ATTR_SERVICE_VERSION]: this.config.serviceVersion || '1.0.0'
-      })
-    });
-
     const exporterEnabled = this.config.exporter?.enabled !== false;
+    const spanProcessors = [];
     if (exporterEnabled) {
       const exporter = new OTLPTraceExporter({
         url: this.config.exporter?.url,
         headers: this.config.exporter?.headers
       });
-      this.provider.addSpanProcessor(
-        new BatchSpanProcessor(exporter, this.config.exporter?.batch || {})
-      );
+      spanProcessors.push(new BatchSpanProcessor({
+        ...this.config.exporter?.batch,
+        exporter
+      }));
     }
 
-    this.contextManager = new AsyncLocalStorageContextManager().enable();
-    this.provider.register({
-      contextManager: this.contextManager,
-      propagator: new W3CTraceContextPropagator()
+    this.provider = new TracerProvider({
+      resource: resourceFromAttributes({
+        [ATTR_SERVICE_NAME]: this.config.serviceName || 'nfjs-app',
+        [ATTR_SERVICE_VERSION]: this.config.serviceVersion || '1.0.0'
+      }),
+      spanProcessors
     });
+
+    this.contextManager = new AsyncLocalStorageContextManager().enable();
+    trace.setGlobalTracerProvider(this.provider);
+    context.setGlobalContextManager(this.contextManager);
+    propagation.setGlobalPropagator(new W3CTraceContextPropagator());
     this.initialized = true;
 
     this._log('info', '[nf-otel] initialized', {
