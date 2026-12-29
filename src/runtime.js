@@ -18,13 +18,10 @@
 let manager = null;
 
 /**
- * Сохраняет инициализированный manager в package-local singleton.
+ * Публикует инициализированный менеджер для функций пакета.
  *
- * Функция предназначена для `nf-module.js`. Передача `null` очищает singleton
- * и используется тестами или повторной инициализацией процесса.
- *
- * @param {OtelManager|null} instance Экземпляр manager-а либо `null`.
- * @returns {void} Singleton обновляется внутри модуля без отдельного результата.
+ * @param {OtelManager|null} instance Экземпляр менеджера или `null` для сброса ссылки.
+ * @returns {void}
  */
 function setOtelInternal(instance) {
   manager = instance || null;
@@ -116,22 +113,22 @@ function injectTraceHeaders(headers = {}, options = {}) {
 }
 
 /**
- * Извлекает удалённый W3C trace context из transport-заголовков.
+ * Извлекает удалённый контекст W3C из заголовков транспорта.
  *
  * @param {OtelHeaders} [headers] Входные заголовки.
  * @param {OtelPropagationOptions} [options] Базовый локальный context.
- * @returns {OtelContext} Контекст OpenTelemetry.
+ * @returns {OtelContext} Контекст с удалённым span или базовый контекст при отсутствии корректного `traceparent`.
  */
 function extractTraceContext(headers = {}, options = {}) {
   return getManager().extractFromHeaders(headers, options);
 }
 
 /**
- * Создаёт link на удалённую трассировку из transport-заголовков.
+ * Создаёт связь OpenTelemetry из заголовков и базового контекста.
  *
  * @param {OtelHeaders} [headers] Заголовки связанной операции.
  * @param {OtelLinkOptions} [options] Базовый context и атрибуты связи.
- * @returns {OtelLink|null} Link либо `null` для отсутствующего/некорректного context.
+ * @returns {OtelLink|null} Связь со span из получившегося контекста или `null`, если подходящего span нет.
  */
 function createTraceLinkFromHeaders(headers = {}, options = {}) {
   return getManager().createLinkFromHeaders(headers, options);

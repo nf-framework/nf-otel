@@ -14,7 +14,7 @@ import { isSpanContextValid, trace } from '@opentelemetry/api';
  * Преобразует transport-заголовки в строковый carrier OpenTelemetry.
  *
  * Значения `null` и `undefined` пропускаются. `Buffer` декодируется как UTF-8,
- * у массива используется первое непустое значение, остальные примитивы
+ * у массива используется первое значение, отличное от `null` и `undefined`, остальные примитивы
  * приводятся к строке. Исходный объект и его массивы не изменяются.
  *
  * @param {OtelHeaders} [headers] Заголовки HTTP, Kafka или другого транспорта.
@@ -74,7 +74,7 @@ function buildLinkFromContext(linkContext, attributes = undefined) {
  * Извлекает context из заголовков и строит одну связь трассировок.
  *
  * @param {OtelBuildLinkOptions} options Функция извлечения, заголовки и атрибуты.
- * @returns {OtelLink|null} Link либо `null`, если заголовки не содержат валидный context.
+ * @returns {OtelLink|null} Связь со span из извлечённого контекста или `null` при отсутствии корректного span.
  */
 function buildLinkFromHeaders({ extractFromHeaders, headers = {}, attributes = undefined }) {
   const extracted = extractFromHeaders(headers);

@@ -38,6 +38,7 @@ import {
  * @typedef {import('./models/tracing.js').OtelSpan} OtelSpan
  * @typedef {import('./models/tracing.js').OtelSpanKindInput} OtelSpanKindInput
  * @typedef {import('./models/tracing.js').OtelSpanOptions} OtelSpanOptions
+ * @typedef {import('@opentelemetry/api').SpanOptions} OtelSdkSpanOptions
  * @typedef {import('./models/tracing.js').OtelSpanStatusInput} OtelSpanStatusInput
  * @typedef {import('./models/tracing.js').OtelTextCarrier} OtelTextCarrier
  * @typedef {import('./models/tracing.js').OtelTextMapAdapter} OtelTextMapAdapter
@@ -258,9 +259,10 @@ class OtelManager {
       createTraceLinkFromHeaders: (headers, options) => this.createLinkFromHeaders(headers, options),
       /**
        * Выполняет callback внутри переданного активного context.
+       * @template TResult
        * @param {OtelContext|null|undefined} activeContext Контекст, активный во время выполнения; пустое значение заменяется текущим.
-       * @param {() => unknown} handler Синхронный или возвращающий promise callback.
-       * @returns {unknown} Неизменённый результат callback-а.
+       * @param {() => TResult} handler Функция, выполняемая в заданном контексте.
+       * @returns {TResult} Результат функции, включая промис для асинхронной операции.
        */
       runWithTraceContext: (activeContext, handler) => this.runWithContext(activeContext, handler)
     };
@@ -278,6 +280,7 @@ class OtelManager {
    */
   startSpan(name, options = {}) {
     const tracer = options.tracer || this.getTracer(options.tracerName, options.tracerVersion);
+    /** @type {OtelSdkSpanOptions} */
     const spanOptions = {};
     if (options.kind !== undefined) {
       spanOptions.kind = this._normalizeSpanKind(options.kind);
@@ -368,13 +371,12 @@ class OtelManager {
   /**
    * Извлекает удалённый W3C trace context из transport-заголовков.
    *
-   * До обращения к propagator-у значения нормализуются в строки, включая
-   * `Buffer` и массивы HTTP-заголовков. Некорректный или отсутствующий
-   * `traceparent` приводит к контексту без валидного удалённого span context.
+   * Значения `Buffer` и массивы приводятся к строковым заголовкам перед передачей SDK.
+   * При отсутствующем или неверном `traceparent` SDK возвращает базовый контекст.
    *
    * @param {OtelHeaders} [headers] Входные transport-заголовки.
    * @param {OtelPropagationOptions} [options] Базовый локальный контекст.
-   * @returns {OtelContext} Контекст с извлечённым удалённым span context.
+   * @returns {OtelContext} Результат извлечения из заголовков на основе переданного или активного контекста.
    */
   extractFromHeaders(headers = {}, options = {}) {
     const carrier = prepareCarrier(headers);
@@ -396,11 +398,11 @@ class OtelManager {
   }
 
   /**
-   * Извлекает trace context из заголовков и преобразует его в link.
+   * Строит связь со span в результате извлечения контекста из заголовков.
    *
    * @param {OtelHeaders} [headers] Заголовки удалённой операции.
    * @param {OtelLinkOptions} [options] Базовый context и атрибуты связи.
-   * @returns {OtelLink|null} Связь с удалённой трассировкой либо `null`.
+   * @returns {OtelLink|null} Связь с извлечённым или базовым span. Возвращает `null`, если в результате нет корректного span.
    */
   createLinkFromHeaders(headers = {}, options = {}) {
     return buildLinkFromHeaders({
@@ -418,8 +420,8 @@ class OtelManager {
   /**
    * Создаёт список валидных links из нескольких наборов заголовков.
    *
-   * Наборы без валидного trace context пропускаются; порядок остальных links
-   * совпадает с порядком входного массива.
+   * Связи строятся для наборов, после извлечения которых в контексте есть корректный span.
+   * Порядок соответствует входному массиву.
    *
    * @param {Array<OtelHeaders>} [headersList] Наборы transport-заголовков.
    * @param {OtelLinkOptions} [options] Базовый context и общие атрибуты связей.
@@ -453,6 +455,7 @@ class OtelManager {
    */
   async withSpan(name, options = {}, handler) {
     const tracer = options.tracer || this.getTracer(options.tracerName, options.tracerVersion);
+    /** @type {OtelSdkSpanOptions} */
     const spanOptions = {};
     if (options.kind !== undefined) {
       spanOptions.kind = this._normalizeSpanKind(options.kind);
@@ -518,10 +521,10 @@ class OtelManager {
   /**
    * Один раз завершает provider и отключает context manager.
    *
-   * Повторный вызов и остановка выключенного модуля безопасны. `provider.shutdown`
-   * дожидается отправки накопленных span-ов согласно поведению SDK.
+   * Первая попытка ждёт отправки накопленных span по правилам SDK. Последующие вызовы завершаются сразу.
    *
    * @returns {Promise<void>} Завершается после остановки provider-а.
+   * @throws {Error} Провайдер не удалось остановить.
    */
   async shutdown() {
     if (!this.provider || this.shutdownStarted) {

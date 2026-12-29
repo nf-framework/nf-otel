@@ -82,8 +82,8 @@
  *
  * @typedef {object} OtelWithSpanConfig
  * @property {string} name Имя создаваемого span-а.
- * @property {OtelSpanOptions} [options] Параметры span-а.
- * @property {OtelTracer} [tracer] Tracer с более высоким приоритетом, чем `options.tracer`.
+ * @property {OtelSpanOptions} [options] Параметры span. Экземпляр tracer для этого вызова указывается в верхнем поле `tracer`.
+ * @property {OtelTracer} [tracer] Готовый tracer. По умолчанию определяется через `options.tracerName` и `options.tracerVersion`.
  */
 
 /**
@@ -192,8 +192,8 @@
  * Извлекает удалённый trace context из заголовков.
  * @property {(headers?: OtelHeaders, options?: OtelLinkOptions) => OtelLink|null} createTraceLinkFromHeaders
  * Создаёт link из заголовков либо возвращает `null` для некорректного context.
- * @property {(activeContext: OtelContext|null|undefined, handler: () => unknown) => unknown} runWithTraceContext
- * Выполняет callback внутри переданного контекста.
+ * @property {<TResult>(activeContext: OtelContext|null|undefined, handler: () => TResult) => TResult} runWithTraceContext
+ * Выполняет функцию внутри переданного контекста и возвращает её результат.
  */
 
 export {};

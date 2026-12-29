@@ -21,7 +21,7 @@
  * Минимальный контракт логгера, необходимый модулю `@nfjs/otel`.
  *
  * @typedef {object} OtelLogger
- * @property {(level: OtelLogLevel, message: string, meta?: OtelLogMeta) => unknown} log
+ * @property {(level: OtelLogLevel, message: string, meta?: OtelLogMeta) => void} log
  * Записывает сообщение с уровнем и необязательными структурированными полями.
  */
 
